@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Orbital Satellite Tracker</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600&display=swap');
+:root{
+  --bg:#0a0e14;--bg2:#0f1520;--bg3:#141c2b;--panel:#111827;
+  --border:rgba(99,179,237,0.15);--border2:rgba(99,179,237,0.3);
+  --text:#e2eaf5;--muted:#7a9bbf;--hint:#3a5070;
+  --accent:#63b3ed;--green:#48bb78;--amber:#f6ad55;--red:#fc8181;--purple:#b794f4;
+  --m1:#48bb78;--m2:#63b3ed;--m3:#fc8181;--m4:#f6ad55;--lc:#b794f4;--gc:#a0aec0;
+  --enemy:#ff5555;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;font-size:15px;min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;top:0;left:0;right:0;bottom:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.025) 2px,rgba(0,0,0,0.025) 4px);pointer-events:none;z-index:900}
+
+/* HEADER */
+header{background:var(--bg2);border-bottom:1px solid var(--border);padding:9px 20px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;position:sticky;top:0;z-index:100}
+.logo-mark{width:30px;height:30px;border:1.5px solid var(--accent);border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative;flex-shrink:0}
+.logo-mark::before{content:'';width:14px;height:14px;border:1px solid var(--accent);border-radius:50%;position:absolute;transform:rotate(45deg);border-top-color:transparent;border-bottom-color:transparent}
+.logo-mark::after{content:'';width:5px;height:5px;background:var(--accent);border-radius:50%;position:absolute}
+.header-title h1{font-size:15px;font-weight:600;letter-spacing:.15em;text-transform:uppercase;color:var(--accent)}
+.header-title span{font-size:10px;font-family:'Share Tech Mono',monospace;color:var(--muted);letter-spacing:.08em}
+.stat-pill{font-family:'Share Tech Mono',monospace;font-size:11px;color:var(--muted);border:1px solid var(--border);border-radius:3px;padding:3px 8px;background:var(--bg3)}
+.stat-pill strong{color:var(--accent);font-weight:400}
+.stat-pill.threat-pill strong{color:var(--enemy)}
+.turn-badge{font-family:'Share Tech Mono',monospace;font-size:17px;color:var(--text);border-left:2px solid var(--accent);padding-left:10px}
+.turn-badge small{display:block;font-size:9px;color:var(--muted);text-transform:uppercase;letter-spacing:.1em;margin-bottom:1px}
+.btn{font-family:'Rajdhani',sans-serif;font-weight:600;font-size:12px;letter-spacing:.05em;text-transform:uppercase;padding:6px 12px;border-radius:4px;cursor:pointer;transition:all .15s;border:1px solid var(--border2);background:var(--bg3);color:var(--accent)}
+.btn:hover{background:rgba(99,179,237,.1)}
+.btn-primary{background:rgba(99,179,237,.12)}
+.btn-rotate{background:rgba(72,187,120,.08);border-color:rgba(72,187,120,.4);color:var(--green)}
+.btn-rotate:hover{background:rgba(72,187,120,.18)}
+.btn-enemy{background:rgba(255,85,85,.08);border-color:rgba(255,85,85,.35);color:var(--enemy)}
+.btn-enemy:hover{background:rgba(255,85,85,.16)}
+.btn-export{background:rgba(246,173,85,.08);border-color:rgba(246,173,85,.3);color:var(--amber)}
+.btn-export:hover{background:rgba(246,173,85,.18)}
+.btn-danger{color:var(--red);border-color:rgba(252,129,129,.25)}
+.btn-danger:hover{background:rgba(252,129,129,.08)}
+.btn-sm{font-size:10px;padding:3px 8px}
+
+/* LAYOUT — 2 column: main + sidebar */
+.main-layout{display:grid;grid-template-columns:1fr 260px;min-height:calc(100vh - 55px)}
+
+/* SAT PANEL */
+.sat-panel{padding:16px 20px;overflow-y:auto;display:flex;flex-direction:column}
+.sec-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border);flex-shrink:0}
+.sec-header h2{font-size:11px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.tab-bar{display:flex;gap:4px;margin-bottom:12px;flex-shrink:0}
+.tab{font-family:'Share Tech Mono',monospace;font-size:10px;padding:4px 12px;border-radius:3px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;text-transform:uppercase;letter-spacing:.06em;transition:all .15s}
+.tab.active{border-color:var(--accent);color:var(--accent);background:rgba(99,179,237,.08)}
+.tab.etab.active{border-color:var(--enemy);color:var(--enemy);background:rgba(255,85,85,.08)}
+.sat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}
+
+/* top-of-panel proximity summary banner */
+.prox-banner{background:rgba(255,85,85,.07);border:1px solid rgba(255,85,85,.25);border-radius:4px;padding:7px 11px;margin-bottom:10px;display:none;flex-shrink:0}
+.prox-banner.show{display:block}
+.prox-banner-title{font-size:10px;font-family:'Share Tech Mono',monospace;letter-spacing:.1em;text-transform:uppercase;color:var(--enemy);opacity:.8;margin-bottom:4px}
+.prox-banner-item{font-size:11px;font-family:'Share Tech Mono',monospace;color:var(--enemy);padding:2px 0;border-bottom:1px solid rgba(255,85,85,.1)}
+.prox-banner-item:last-child{border-bottom:none}
+
+/* SAT CARD */
+.sat-card{background:var(--panel);border:1px solid var(--border);border-radius:5px;overflow:hidden;transition:border-color .2s}
+.sat-card:hover{border-color:var(--border2)}
+.sat-card.ec{border-color:rgba(255,85,85,.18)}
+.sat-card.ec:hover{border-color:rgba(255,85,85,.45)}
+/* card glows red when it has an active threat */
+.sat-card.has-threat{border-color:rgba(255,85,85,.55);box-shadow:0 0 0 1px rgba(255,85,85,.15)}
+
+.card-head{display:flex;align-items:center;gap:8px;padding:8px 11px 7px;border-bottom:1px solid var(--border)}
+.sat-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0;animation:pulse 2.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.name-inp{font-family:'Share Tech Mono',monospace;font-size:12px;background:transparent;border:none;color:var(--text);outline:none;width:108px;cursor:text}
+.name-inp:focus{color:var(--accent)}
+.name-inp.ei:focus{color:var(--enemy)}
+.node-lbl{font-family:'Share Tech Mono',monospace;font-size:14px;margin-left:auto}
+.zone-lbl{font-size:9px;font-family:'Share Tech Mono',monospace;color:var(--hint);background:var(--bg3);padding:2px 5px;border-radius:2px;white-space:nowrap}
+
+.card-body{padding:8px 11px;display:flex;flex-direction:column;gap:7px}
+.msn-field{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:3px;color:var(--text);font-family:'Rajdhani',sans-serif;font-size:13px;padding:5px 8px;resize:none;outline:none;line-height:1.5;min-height:44px;transition:border-color .15s}
+.msn-field::placeholder{color:var(--hint)}
+.msn-field:focus{border-color:var(--border2)}
+.mv-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.mv-lbl{font-size:9px;font-family:'Share Tech Mono',monospace;color:var(--hint);text-transform:uppercase;letter-spacing:.08em;flex-shrink:0}
+.mv-btn{font-family:'Share Tech Mono',monospace;font-size:10px;padding:3px 8px;border-radius:2px;cursor:pointer;border:1px solid;background:transparent;transition:all .15s}
+.mv-btn:hover{filter:brightness(1.3)}
+.jmp-row{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.ch-sel,.nd-sel{font-family:'Share Tech Mono',monospace;font-size:10px;padding:3px 6px;border-radius:2px;border:1px solid var(--border);background:var(--bg3);color:var(--muted);cursor:pointer;outline:none}
+.hist-row{font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--hint);display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+
+/* PER-CARD THREAT ALERT BOX */
+.card-threat{margin:0 11px 0 11px;border-radius:3px;overflow:hidden}
+.card-threat-clear{background:rgba(72,187,120,.06);border:1px solid rgba(72,187,120,.2);padding:5px 9px;display:flex;align-items:center;gap:7px}
+.card-threat-clear .ct-icon{font-size:10px;color:var(--green);flex-shrink:0}
+.card-threat-clear .ct-text{font-family:'Share Tech Mono',monospace;font-size:10px;color:rgba(72,187,120,.6)}
+.card-threat-active{background:rgba(255,85,85,.1);border:1px solid rgba(255,85,85,.45);padding:6px 9px;display:flex;flex-direction:column;gap:3px;animation:threatpulse 2s ease-in-out infinite}
+@keyframes threatpulse{0%,100%{border-color:rgba(255,85,85,.45)}50%{border-color:rgba(255,85,85,.9)}}
+.ct-active-header{display:flex;align-items:center;gap:6px}
+.ct-active-icon{font-size:11px;color:var(--enemy);flex-shrink:0}
+.ct-active-label{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--enemy);font-weight:600;letter-spacing:.08em;text-transform:uppercase}
+.ct-active-items{display:flex;flex-direction:column;gap:2px;padding-left:18px}
+.ct-active-item{font-family:'Share Tech Mono',monospace;font-size:10px;color:rgba(255,130,130,.9);line-height:1.5}
+
+.card-foot{padding:6px 11px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;margin-top:6px}
+.ch-badge{font-family:'Share Tech Mono',monospace;font-size:9px;padding:2px 6px;border-radius:2px;border:1px solid}
+
+/* SIDEBAR */
+.sidebar{border-left:1px solid var(--border);background:var(--bg2);display:flex;flex-direction:column;overflow:hidden}
+.sb-sec{padding:12px 15px;border-bottom:1px solid var(--border);flex-shrink:0}
+.sb-sec h3{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.z-row{display:flex;align-items:center;justify-content:space-between;padding:3px 0;border-bottom:1px solid rgba(99,179,237,.04)}
+.z-row:last-child{border-bottom:none}
+.z-name{color:var(--muted);font-family:'Share Tech Mono',monospace;font-size:10px}
+.z-dots{display:flex;gap:3px;flex-wrap:wrap;max-width:90px;justify-content:flex-end}
+.z-dot{width:6px;height:6px;border-radius:50%;opacity:.85}
+.z-cnt{font-family:'Share Tech Mono',monospace;font-size:11px;min-width:18px;text-align:right}
+.ch-row{display:flex;align-items:center;gap:6px;padding:3px 0}
+.ch-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.ch-lbl{font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--muted)}
+.ch-len{margin-left:auto;font-family:'Share Tech Mono',monospace;font-size:9px;color:var(--hint)}
+.log-area{flex:1;padding:12px 15px;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.log-area h3{font-size:10px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-bottom:7px;flex-shrink:0}
+.log-scroll{flex:1;overflow-y:auto;font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--hint);line-height:1.9;min-height:0}
+.ll{border-bottom:1px solid rgba(99,179,237,.03);padding:1px 0}
+.ll.lmv{color:var(--green)}.ll.lturn{color:var(--accent);opacity:.7}.ll.ladd{color:var(--amber)}
+.ll.lrm{color:var(--red)}.ll.lrot{color:var(--purple)}.ll.lthr{color:var(--enemy)}
+
+/* MODAL */
+.mo{position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:500;display:none;align-items:center;justify-content:center}
+.mo.open{display:flex}
+.mb{background:var(--bg2);border:1px solid var(--border2);border-radius:7px;padding:20px 24px;width:370px;max-width:92vw}
+.mb h2{font-size:13px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;margin-bottom:16px;color:var(--accent)}
+.mb.em h2{color:var(--enemy)}
+.ff{margin-bottom:11px}
+.ff label{display:block;font-size:9px;font-family:'Share Tech Mono',monospace;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin-bottom:3px}
+.ff input,.ff select,.ff textarea{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:3px;color:var(--text);font-family:'Share Tech Mono',monospace;font-size:13px;padding:6px 9px;outline:none;transition:border-color .15s}
+.ff input:focus,.ff select:focus,.ff textarea:focus{border-color:var(--border2)}
+.ff textarea{resize:none;min-height:60px;font-family:'Rajdhani',sans-serif;font-size:13px}
+.ma{display:flex;gap:7px;justify-content:flex-end;margin-top:14px}
+
+::-webkit-scrollbar{width:3px;height:3px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--hint);border-radius:2px}
+
+@media(max-width:700px){.main-layout{grid-template-columns:1fr}.sidebar{border-left:none;border-top:1px solid var(--border)}}
+</style>
+</head>
+<body>
+
+<header>
+  <div style="display:flex;align-items:center;gap:10px">
+    <div class="logo-mark"></div>
+    <div class="header-title"><h1>Orbital Tracker</h1><span>Satellite Operations Command</span></div>
+  </div>
+  <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
+    <div class="stat-pill">Friendly: <strong id="st-total">0</strong></div>
+    <div class="stat-pill threat-pill">Enemy: <strong id="st-enemy">0</strong></div>
+    <div class="stat-pill threat-pill">Proximity alerts: <strong id="st-alerts">0</strong></div>
+  </div>
+  <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap">
+    <div class="turn-badge"><small>Turn</small><span id="turn-num">1</span></div>
+    <button class="btn btn-rotate" onclick="rotateAll()">&#8635; Rotate All</button>
+    <button class="btn btn-export" onclick="exportXL()">&#8595; Export Excel</button>
+    <button class="btn btn-primary" onclick="openMo('friendly')">+ Friendly</button>
+    <button class="btn btn-enemy" onclick="openMo('enemy')">+ Enemy</button>
+    <button class="btn" onclick="nextTurn()">Next Turn</button>
+  </div>
+</header>
+
+<div class="main-layout">
+
+  <div class="sat-panel" id="sat-panel">
+    <div class="sec-header">
+      <h2>Satellite management</h2>
+      <span style="font-family:'Share Tech Mono',monospace;font-size:10px;color:var(--hint)" id="cnt-lbl">0 tracked</span>
+    </div>
+    <div class="tab-bar">
+      <button class="tab active" id="tab-f" onclick="setTab('f')">Friendly satellites</button>
+      <button class="tab etab" id="tab-e" onclick="setTab('e')">Enemy tracks</button>
+    </div>
+    <!-- Summary proximity banner at top of panel -->
+    <div class="prox-banner" id="prox-banner">
+      <div class="prox-banner-title">&#9888; Proximity alerts — same chain within 2 nodes</div>
+      <div id="prox-list"></div>
+    </div>
+    <div class="sat-grid" id="sat-grid"></div>
+  </div>
+
+  <div class="sidebar">
+    <div class="sb-sec">
+      <h3>Zone coverage</h3>
+      <div id="zone-status"></div>
+    </div>
+    <div class="sb-sec">
+      <h3>Chain legend</h3>
+      <div class="ch-row"><div class="ch-dot" style="background:#48bb78"></div><span class="ch-lbl">M1 orbital</span><span class="ch-len">17 nodes</span></div>
+      <div class="ch-row"><div class="ch-dot" style="background:#63b3ed"></div><span class="ch-lbl">M2 orbital</span><span class="ch-len">17 nodes</span></div>
+      <div class="ch-row"><div class="ch-dot" style="background:#fc8181"></div><span class="ch-lbl">M3 orbital</span><span class="ch-len">15 nodes</span></div>
+      <div class="ch-row"><div class="ch-dot" style="background:#f6ad55"></div><span class="ch-lbl">M4 orbital</span><span class="ch-len">15 nodes</span></div>
+      <div class="ch-row"><div class="ch-dot" style="background:#b794f4"></div><span class="ch-lbl">L orbital</span><span class="ch-len">19 nodes</span></div>
+      <div class="ch-row"><div class="ch-dot" style="background:#a0aec0"></div><span class="ch-lbl">G geostationary</span><span class="ch-len">5 nodes</span></div>
+    </div>
+    <div class="log-area">
+      <h3>Mission log</h3>
+      <div class="log-scroll" id="log-scroll"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="mo" id="mo">
+  <div class="mb" id="mb">
+    <h2 id="mo-title">Deploy Satellite</h2>
+    <div class="ff"><label>Name / Designation</label><input type="text" id="mn-name" placeholder="e.g. SATCOM-14"/></div>
+    <div class="ff"><label>Chain</label>
+      <select id="mn-chain" onchange="updMoNodes()">
+        <option>M1</option><option>M2</option><option>M3</option><option>M4</option><option>L</option><option>G</option>
+      </select>
+    </div>
+    <div class="ff"><label>Starting Node</label><select id="mn-node"></select></div>
+    <div class="ff"><label>Mission / Notes</label><textarea id="mn-msn" placeholder="Describe mission, capabilities, or threat assessment…"></textarea></div>
+    <div class="ma">
+      <button class="btn" onclick="closeMo()">Cancel</button>
+      <button class="btn btn-primary" id="mo-deploy" onclick="deployNew()">Deploy</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── CHAINS & DATA ─────────────────────────────────────────────────────────────
+const CH={
+  M1:['M1-1','M1-2','M1-3','M1-4','M1-5','M1-6','M1-7','M1-8','M1-9','M1-10','M1-11','M1-12','M1-13','M1-14','M1-15','M1-16','M1-17'],
+  M2:['M2-1','M2-2','M2-3','M2-4','M2-5','M2-6','M2-7','M2-8','M2-9','M2-10','M2-11','M2-12','M2-13','M2-14','M2-15','M2-16','M2-17'],
+  M3:['M3-1','M3-2','M3-3','M3-4','M3-5','M3-6','M3-7','M3-8','M3-9','M3-10','M3-11','M3-12','M3-13','M3-14','M3-15'],
+  M4:['M4-1','M4-2','M4-3','M4-4','M4-5','M4-6','M4-7','M4-8','M4-9','M4-10','M4-11','M4-12','M4-13','M4-14','M4-15'],
+  L:['L1','L2','L3','L4','L5','L6','L7','L8','L9','L10','L11','L12','L13','L14','L15','L16','L17','L18','L19'],
+  G:['G1','G2','G3','G4','G5']
+};
+const CCOL={M1:'#48bb78',M2:'#63b3ed',M3:'#fc8181',M4:'#f6ad55',L:'#b794f4',G:'#a0aec0'};
+const GZ={
+  'GZ-1':['L1','L2','L3','L4','L6','G1','M4-1','M4-2','M2-4','M2-3','M2-2','M3-2','M3-1','M2-1','M1-2','M1-3','M1-1'],
+  'GZ-2':['L7','L8','G2','M1-5','M1-6','M1-7','M2-5','M2-6','M2-7','M2-8','M3-4','M3-5','M3-6','M4-4','M4-5','M4-6','M4-7'],
+  'GZ-3':['L9','L10','L11','L12','L13','G3','M1-8','M1-9','M1-10','M2-8','M2-9','M2-10','M2-11','M3-7','M3-8','M3-9','M3-10','M4-7','M4-8','M4-9'],
+  'GZ-4':['L14','L15','G4','M1-11','M1-12','M1-13','M1-14','M2-11','M2-12','M2-13','M2-14','M3-10','M3-11','M3-12','M4-10','M4-11','M4-12','M4-13'],
+  'GZ-5':['L16','L17','L18','L19','G5','M1-15','M1-16','M2-14','M2-15','M2-16','M2-17','M3-13','M3-14','M3-15','M4-13','M4-14','M4-15']
+};
+
+function gch(n){for(const[k,a]of Object.entries(CH))if(a.includes(n))return k;return null}
+function gadj(n){const c=gch(n);if(!c)return[];const a=CH[c],i=a.indexOf(n);if(i<0)return[];const r=[];if(i>0)r.push(a[i-1]);if(i<a.length-1)r.push(a[i+1]);return r}
+function gnxt(n){const c=gch(n);if(!c)return n;const a=CH[c],i=a.indexOf(n);return a[i<a.length-1?i+1:0]}
+function gzone(n){for(const[z,ns]of Object.entries(GZ))if(ns.includes(n))return z;return'—'}
+function ndist(a,b){const c=gch(a);if(!c||c!==gch(b))return 999;const ar=CH[c];return Math.abs(ar.indexOf(a)-ar.indexOf(b))}
+
+// Returns list of enemy threats for a given friendly satellite node
+function threatsFor(friendlyNode){
+  return ENEMIES
+    .map(e=>({e,d:ndist(friendlyNode,e.node)}))
+    .filter(x=>x.d<=2)
+    .sort((a,b)=>a.d-b.d);
+}
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let SATS=[],ENEMIES=[],turn=1,nid=1,tab='f',moType='friendly';
+let MLOG=[];
+
+// ── LOG ───────────────────────────────────────────────────────────────────────
+function addLog(msg,cls=''){
+  const el=document.getElementById('log-scroll');
+  const d=document.createElement('div');d.className='ll '+cls;d.textContent=msg;el.prepend(d);
+}
+function recMove(name,type,from,to){
+  MLOG.push({turn,name,type,from,to,zone:gzone(to),ts:new Date().toLocaleTimeString()});
+}
+
+// ── OPS ───────────────────────────────────────────────────────────────────────
+function addSat(name,node,msn,type){
+  const id=nid++;
+  const o={id,name,node,mission:msn||'',history:[node],chain:gch(node)};
+  if(type==='enemy')ENEMIES.push(o);else SATS.push(o);
+  renderAll();
+  addLog(`[T${turn}] ${type==='enemy'?'[ENEMY] ':''}${name} tracked → ${node}`,type==='enemy'?'lthr':'ladd');
+}
+function moveSat(id,nn,type){
+  const arr=type==='enemy'?ENEMIES:SATS;
+  const s=arr.find(x=>x.id===id);if(!s)return;
+  const old=s.node;s.node=nn;s.chain=gch(nn);s.history.push(nn);
+  recMove(s.name,type,old,nn);
+  renderAll();
+  addLog(`[T${turn}] ${type==='enemy'?'[ENEMY] ':''}${s.name}: ${old} → ${nn} (${gzone(nn)})`,type==='enemy'?'lthr':'lmv');
+}
+function rmSat(id,type){
+  const arr=type==='enemy'?ENEMIES:SATS;
+  const s=arr.find(x=>x.id===id);if(s)addLog(`[T${turn}] ${s.name} removed`,'lrm');
+  if(type==='enemy')ENEMIES=ENEMIES.filter(x=>x.id!==id);else SATS=SATS.filter(x=>x.id!==id);
+  renderAll();
+}
+function updMsn(id,v,type){const arr=type==='enemy'?ENEMIES:SATS;const s=arr.find(x=>x.id===id);if(s)s.mission=v}
+function updName(id,v,type){const arr=type==='enemy'?ENEMIES:SATS;const s=arr.find(x=>x.id===id);if(s){s.name=v;updStats()}}
+function swChain(id,ck,type){moveSat(id,CH[ck][0],type)}
+
+function rotateAll(){
+  SATS.forEach(s=>{
+    const old=s.node,nn=gnxt(s.node);
+    recMove(s.name,'friendly',old,nn);s.node=nn;s.chain=gch(nn);s.history.push(nn);
+  });
+  renderAll();chkProxLog();
+  addLog(`[T${turn}] ROTATE ALL — ${SATS.length} satellites advanced`,'lrot');
+}
+
+function nextTurn(){
+  turn++;document.getElementById('turn-num').textContent=turn;
+  addLog(`────── Turn ${turn} ──────`,'lturn');
+  chkProxLog();
+}
+
+// ── PROXIMITY ─────────────────────────────────────────────────────────────────
+// Logs new proximity events and updates top banner + header stat
+// Per-card threat boxes are rendered inline in renderCard()
+function chkProxLog(){
+  const alerts=[];
+  SATS.forEach(s=>{
+    threatsFor(s.node).forEach(({e,d})=>{
+      alerts.push({fn:s.name,en:e.name,d,fn2:s.node,en2:e.node,ch:gch(s.node)});
+    });
+  });
+
+  document.getElementById('st-alerts').textContent=alerts.length;
+
+  const banner=document.getElementById('prox-banner');
+  const list=document.getElementById('prox-list');
+  if(alerts.length){
+    banner.classList.add('show');
+    list.innerHTML=alerts.map(a=>
+      `<div class="prox-banner-item">&#9888; ${a.fn} (${a.fn2}) &#8596; ${a.en} (${a.en2}) — ${a.d} node${a.d!==1?'s':''} apart [${a.ch}]</div>`
+    ).join('');
+    // Only log new threats (avoid spam on every render)
+  } else {
+    banner.classList.remove('show');
+    list.innerHTML='';
+  }
+}
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function buildThreatBox(satNode, isEnemy){
+  // Enemy cards don't show this box
+  if(isEnemy) return '';
+
+  const threats=threatsFor(satNode);
+
+  if(!threats.length){
+    return `<div class="card-threat">
+  <div class="card-threat-clear">
+    <span class="ct-icon">&#10003;</span>
+    <span class="ct-text">No enemy contacts within 2 nodes</span>
+  </div>
+</div>`;
+  }
+
+  const items=threats.map(({e,d})=>{
+    const dir=d===0?'SAME NODE':`${d} node${d!==1?'s':''} away`;
+    return `<div class="ct-active-item">&#9632; ${e.name} @ ${e.node} — ${dir}</div>`;
+  }).join('');
+
+  return `<div class="card-threat">
+  <div class="card-threat-active">
+    <div class="ct-active-header">
+      <span class="ct-active-icon">&#9888;</span>
+      <span class="ct-active-label">Enemy contact${threats.length>1?'s':''} detected</span>
+    </div>
+    <div class="ct-active-items">${items}</div>
+  </div>
+</div>`;
+}
+
+function renderCard(s,type){
+  const isE=type==='enemy';
+  const col=isE?'#ff5555':(s.chain?CCOL[s.chain]:'#a0aec0');
+  const arr=s.chain?CH[s.chain]:[];const idx=arr.indexOf(s.node);
+  const adj=gadj(s.node);
+  const hist=s.history.slice(-5).reverse();
+  const threats=!isE?threatsFor(s.node):[];
+  const hasT=threats.length>0;
+
+  const adjBtns=adj.map(n=>`<button class="mv-btn" onclick="moveSat(${s.id},'${n}','${type}')" style="color:${col};border-color:${col}44">${n}</button>`).join('');
+  const nOpts=(s.chain?CH[s.chain]:[]).map(n=>`<option value="${n}"${n===s.node?' selected':''}>${n}</option>`).join('');
+  const cOpts=Object.keys(CH).map(k=>`<option value="${k}"${k===s.chain?' selected':''}>${k}</option>`).join('');
+  const hHtml=hist.map((n,i)=>`<span style="opacity:${Math.max(.15,1-i*.2)}">${n}</span>`).join('<span style="opacity:.25"> ← </span>');
+  const nm=s.name.replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+
+  return `<div class="sat-card${isE?' ec':''}${hasT?' has-threat':''}" id="card-${s.id}">
+<div class="card-head">
+  <div class="sat-dot" style="background:${col}"></div>
+  <input class="name-inp${isE?' ei':''}" value="${nm}" onchange="updName(${s.id},this.value,'${type}')" title="Click to rename"/>
+  <div class="node-lbl" style="color:${col}">${s.node}</div>
+  <div class="zone-lbl">${gzone(s.node)}</div>
+</div>
+<div class="card-body">
+  <textarea class="msn-field" placeholder="${isE?'Threat notes, origin, capabilities, estimated intent…':'Mission description — click to edit…'}" onchange="updMsn(${s.id},this.value,'${type}')">${s.mission}</textarea>
+  <div class="mv-row"><span class="mv-lbl">Move</span>${adjBtns||'<span style="font-size:9px;color:var(--hint);font-family:\'Share Tech Mono\',monospace">End of chain</span>'}</div>
+  <div class="jmp-row"><span class="mv-lbl">Jump</span>
+    <select class="nd-sel" onchange="moveSat(${s.id},this.value,'${type}');this.blur()">${nOpts}</select>
+    <select class="ch-sel" onchange="swChain(${s.id},this.value,'${type}')" title="Switch chain">${cOpts}</select>
+  </div>
+  <div class="hist-row"><span style="margin-right:3px">Path:</span>${hHtml}</div>
+</div>
+${buildThreatBox(s.node, isE)}
+<div class="card-foot">
+  <span class="ch-badge" style="color:${col};border-color:${col}44">${s.chain||'?'} ${idx>=0?`${idx+1}/${arr.length}`:''}</span>
+  <button class="btn btn-sm btn-danger" onclick="if(confirm('Remove?'))rmSat(${s.id},'${type}')">Remove</button>
+</div>
+</div>`;
+}
+
+function renderAll(){
+  const grid=document.getElementById('sat-grid');
+  const list=tab==='e'?ENEMIES:SATS;
+  const type=tab==='e'?'enemy':'friendly';
+  if(!list.length){
+    grid.innerHTML=`<div style="grid-column:1/-1;padding:32px;text-align:center;color:var(--hint);font-family:'Share Tech Mono',monospace;font-size:10px;border:1px dashed rgba(99,179,237,0.1);border-radius:4px">${type==='enemy'?'NO ENEMY TRACKS — DESIGNATE TO BEGIN':'NO SATELLITES TRACKED — DEPLOY TO BEGIN'}</div>`;
+  } else {
+    grid.innerHTML=list.map(s=>renderCard(s,type)).join('');
+  }
+  updStats();renderZones();chkProxLog();
+}
+
+function updStats(){
+  document.getElementById('st-total').textContent=SATS.length;
+  document.getElementById('st-enemy').textContent=ENEMIES.length;
+  document.getElementById('cnt-lbl').textContent=`${SATS.length} friendly / ${ENEMIES.length} enemy`;
+}
+
+function renderZones(){
+  document.getElementById('zone-status').innerHTML=Object.entries(GZ).map(([z,ns])=>{
+    const fs=SATS.filter(s=>ns.includes(s.node));
+    const es=ENEMIES.filter(s=>ns.includes(s.node));
+    const dots=[
+      ...fs.map(s=>`<div class="z-dot" style="background:${CCOL[gch(s.node)]||'#a0aec0'}" title="${s.name}"></div>`),
+      ...es.map(s=>`<div class="z-dot" style="background:#ff5555" title="[E] ${s.name}"></div>`)
+    ].join('');
+    const cnt=es.length
+      ?`<span style="color:var(--accent)">${fs.length}</span><span style="color:var(--enemy)">+${es.length}</span>`
+      :`<span style="color:var(--accent)">${fs.length}</span>`;
+    return `<div class="z-row"><span class="z-name">${z}</span><div class="z-dots">${dots}</div><span class="z-cnt">${cnt}</span></div>`;
+  }).join('');
+}
+
+function setTab(t){
+  tab=t;
+  document.getElementById('tab-f').classList.toggle('active',t==='f');
+  document.getElementById('tab-e').classList.toggle('active',t==='e');
+  renderAll();
+}
+
+// ── MODAL ─────────────────────────────────────────────────────────────────────
+function openMo(type){
+  moType=type;
+  const mb=document.getElementById('mb');
+  const title=document.getElementById('mo-title');
+  const btn=document.getElementById('mo-deploy');
+  if(type==='enemy'){
+    mb.classList.add('em');title.textContent='Designate Enemy Track';
+    btn.className='btn btn-enemy';btn.textContent='Designate';
+  } else {
+    mb.classList.remove('em');title.textContent='Deploy Satellite';
+    btn.className='btn btn-primary';btn.textContent='Deploy';
+  }
+  document.getElementById('mo').classList.add('open');
+  updMoNodes();
+  setTimeout(()=>document.getElementById('mn-name').focus(),50);
+}
+function closeMo(){document.getElementById('mo').classList.remove('open');document.getElementById('mn-name').value='';document.getElementById('mn-msn').value=''}
+function updMoNodes(){const c=document.getElementById('mn-chain').value;document.getElementById('mn-node').innerHTML=CH[c].map(n=>`<option>${n}</option>`).join('')}
+function deployNew(){
+  const name=document.getElementById('mn-name').value.trim()||`${moType==='enemy'?'ENEMY':'SAT'}-${String(nid).padStart(3,'0')}`;
+  const node=document.getElementById('mn-node').value;
+  const msn=document.getElementById('mn-msn').value.trim();
+  addSat(name,node,msn,moType);closeMo();
+  if((moType==='enemy'&&tab!=='e')||(moType==='friendly'&&tab!=='f'))setTab(moType==='enemy'?'e':'f');
+}
+document.getElementById('mo').addEventListener('click',function(e){if(e.target===this)closeMo()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMo()});
+
+// ── EXCEL EXPORT ──────────────────────────────────────────────────────────────
+function exportXL(){
+  const wb=XLSX.utils.book_new();
+
+  const ld=[['Turn','Satellite','Type','From Node','To Node','GEO Zone','Time']];
+  MLOG.forEach(m=>ld.push([m.turn,m.name,m.type,m.from,m.to,m.zone,m.ts]));
+  const ws1=XLSX.utils.aoa_to_sheet(ld);
+  ws1['!cols']=[{wch:6},{wch:16},{wch:10},{wch:10},{wch:10},{wch:10},{wch:10}];
+  XLSX.utils.book_append_sheet(wb,ws1,'Move Log');
+
+  const fd=[['Satellite','Current Node','Chain','GEO Zone','Mission','Moves','Full Path']];
+  SATS.forEach(s=>fd.push([s.name,s.node,gch(s.node)||'',gzone(s.node),s.mission,s.history.length-1,s.history.join(' → ')]));
+  const ws2=XLSX.utils.aoa_to_sheet(fd);
+  ws2['!cols']=[{wch:16},{wch:10},{wch:6},{wch:8},{wch:40},{wch:8},{wch:80}];
+  XLSX.utils.book_append_sheet(wb,ws2,'Friendly Status');
+
+  const ed=[['Designation','Current Node','Chain','GEO Zone','Notes','Moves','Full Path']];
+  ENEMIES.forEach(s=>ed.push([s.name,s.node,gch(s.node)||'',gzone(s.node),s.mission,s.history.length-1,s.history.join(' → ')]));
+  const ws3=XLSX.utils.aoa_to_sheet(ed);
+  ws3['!cols']=[{wch:16},{wch:10},{wch:6},{wch:8},{wch:40},{wch:8},{wch:80}];
+  XLSX.utils.book_append_sheet(wb,ws3,'Enemy Tracks');
+
+  const pd=[['Friendly','Friendly Node','Enemy','Enemy Node','Distance (nodes)','Chain','GEO Zone']];
+  SATS.forEach(s=>threatsFor(s.node).forEach(({e,d})=>{
+    pd.push([s.name,s.node,e.name,e.node,d,gch(s.node),gzone(s.node)]);
+  }));
+  const ws4=XLSX.utils.aoa_to_sheet(pd);
+  ws4['!cols']=[{wch:16},{wch:12},{wch:16},{wch:12},{wch:16},{wch:8},{wch:10}];
+  XLSX.utils.book_append_sheet(wb,ws4,'Proximity Alerts');
+
+  const fn=`orbital_T${turn}_${new Date().toISOString().slice(0,10)}.xlsx`;
+  XLSX.writeFile(wb,fn);
+  addLog(`[T${turn}] Exported: ${fn}`,'ladd');
+}
+
+// ── SEED 13 SATELLITES ────────────────────────────────────────────────────────
+[
+  {name:'SATCOM-01',node:'M1-9'}, {name:'SATCOM-02',node:'M1-1'},
+  {name:'SATCOM-03',node:'M2-7'}, {name:'SATCOM-04',node:'M2-15'},
+  {name:'SATCOM-05',node:'M3-3'}, {name:'SATCOM-06',node:'M3-11'},
+  {name:'SATCOM-07',node:'M4-1'}, {name:'SATCOM-08',node:'M4-9'},
+  {name:'SATCOM-09',node:'L4'},   {name:'SATCOM-10',node:'L10'},
+  {name:'SATCOM-11',node:'L16'},  {name:'SATCOM-12',node:'G2'},
+  {name:'SATCOM-13',node:'G4'}
+].forEach(s=>addSat(s.name,s.node,'','friendly'));
+addLog('[T1] Tracker initialized — 13 satellites deployed','lturn');
+</script>
+</body>
+</html>
