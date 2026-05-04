@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <defs>
+    <radialGradient id="bg" cx="30%" cy="40%" r="80%">
+      <stop offset="0%" stop-color="#141c2b"/>
+      <stop offset="60%" stop-color="#0f1520"/>
+      <stop offset="100%" stop-color="#0a0e14"/>
+    </radialGradient>
+    <pattern id="scan" width="4" height="4" patternUnits="userSpaceOnUse">
+      <rect width="4" height="2" fill="rgba(0,0,0,0)"/>
+      <rect y="2" width="4" height="2" fill="rgba(0,0,0,0.06)"/>
+    </pattern>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="rgba(99,179,237,0.04)" stroke-width="1"/>
+    </pattern>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <rect width="1200" height="630" fill="url(#grid)"/>
+  <rect width="1200" height="630" fill="url(#scan)"/>
+
+  <!-- decorative orbits -->
+  <g fill="none" stroke="rgba(99,179,237,0.12)" stroke-width="1">
+    <ellipse cx="320" cy="315" rx="380" ry="140" transform="rotate(-20 320 315)"/>
+    <ellipse cx="320" cy="315" rx="320" ry="90" transform="rotate(15 320 315)"/>
+  </g>
+
+  <!-- logo mark -->
+  <g transform="translate(320 315)" fill="none" stroke="#63b3ed" stroke-linecap="round" filter="url(#glow)">
+    <circle r="150" stroke-width="6"/>
+    <ellipse rx="120" ry="46" stroke-width="5" transform="rotate(-45)"/>
+    <circle r="14" fill="#63b3ed" stroke="none"/>
+  </g>
+
+  <!-- text block -->
+  <g font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
+    <text x="600" y="270" fill="#7a9bbf" font-size="20" font-weight="500" letter-spacing="6">SATCOM // TACTICAL</text>
+    <text x="600" y="355" fill="#e2eaf5" font-size="64" font-weight="700" letter-spacing="2">ORBITAL SATELLITE</text>
+    <text x="600" y="425" fill="#63b3ed" font-size="64" font-weight="700" letter-spacing="2">TRACKER</text>
+    <text x="600" y="480" fill="#7a9bbf" font-size="22" font-weight="400">Real-time orbital tracking · proximity alerts · threat analysis</text>
+  </g>
+
+  <!-- corner brackets -->
+  <g stroke="#63b3ed" stroke-width="2" fill="none" opacity="0.5">
+    <path d="M 40 40 L 40 80 M 40 40 L 80 40"/>
+    <path d="M 1160 40 L 1160 80 M 1160 40 L 1120 40"/>
+    <path d="M 40 590 L 40 550 M 40 590 L 80 590"/>
+    <path d="M 1160 590 L 1160 550 M 1160 590 L 1120 590"/>
+  </g>
+
+  <!-- bottom-right tag -->
+  <g font-family="'Courier New', monospace" fill="#7a9bbf" font-size="14" letter-spacing="2">
+    <text x="1160" y="600" text-anchor="end">SYS.ONLINE // 2026</text>
+  </g>
+</svg>
